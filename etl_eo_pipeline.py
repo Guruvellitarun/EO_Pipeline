@@ -491,7 +491,7 @@ def run_pipeline(config: PipelineConfig) -> pd.DataFrame:
     -------
     pd.DataFrame — the final fact table (also written to config.output_path).
     """
-    load_ts = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    load_ts = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     logger.info("=" * 70)
     logger.info("E&O ETL Pipeline started at %s", load_ts)
     logger.info("=" * 70)
