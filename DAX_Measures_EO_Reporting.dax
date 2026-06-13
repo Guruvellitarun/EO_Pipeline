@@ -1,0 +1,311 @@
+-- ============================================================================
+-- E&O INVENTORY REPORTING — ENTERPRISE DAX MEASURES
+-- ============================================================================
+-- Model : E&O Power BI Star Schema
+-- Author: Senior BI Architect
+-- Notes : All measures are filter-context aware and respond dynamically to
+--         all required slicers: Year-Period, Region, Country, BU, Brand,
+--         SKU, Type (Excess / Obsolete).
+--
+-- Table  Aliases used throughout:
+--   [Fact]   = Fact_E_and_O
+--   [Cal]    = Dim_Calendar
+--   [Entity] = Dim_Entity
+--   [Prod]   = Dim_Product
+-- ============================================================================
+
+
+-- ============================================================================
+-- SECTION 0 : HELPER / BASE MEASURES
+-- ============================================================================
+
+-- [_Base: EO USD] — base sum used by all time-intelligence measures.
+-- Kept private (prefixed _) so it doesn't clutter the report field list.
+[_Base: EO USD] =
+CALCULATE(
+    SUM( Fact_E_and_O[EO_USD] )
+)
+
+-- [_Base: Excess Qty] — raw sum of excess quantity units
+[_Base: Excess Qty] =
+CALCULATE(
+    SUM( Fact_E_and_O[Excess_Qty] )
+)
+
+-- [_Base: Total Stock] — total inventory on hand
+[_Base: Total Stock] =
+CALCULATE(
+    SUM( Fact_E_and_O[Total_Stock] )
+)
+
+
+-- ============================================================================
+-- SECTION 1 : CURRENT PERIOD
+-- ============================================================================
+
+-- [E&O Current Month $ USD]
+-- Returns E&O value for the SELECTED period in the slicer context.
+-- When no period filter is active, returns the latest available period.
+[E&O Current Month $ USD] =
+VAR _selected_period =
+    MAX( Dim_Calendar[FISCL_YR_MTH_NUM] )   -- e.g. 202412 when Dec-24 is selected
+
+VAR _result =
+    CALCULATE(
+        SUM( Fact_E_and_O[EO_USD] ),
+        Dim_Calendar[FISCL_YR_MTH_NUM] = _selected_period
+    )
+
+RETURN
+    IF(
+        ISBLANK( _result ),
+        BLANK(),
+        _result
+    )
+
+
+-- [E&O Current Month Excess Qty]
+[E&O Current Month Excess Qty] =
+VAR _selected_period =
+    MAX( Dim_Calendar[FISCL_YR_MTH_NUM] )
+
+VAR _result =
+    CALCULATE(
+        SUM( Fact_E_and_O[Excess_Qty] ),
+        Dim_Calendar[FISCL_YR_MTH_NUM] = _selected_period
+    )
+
+RETURN
+    IF( ISBLANK( _result ), BLANK(), _result )
+
+
+-- ============================================================================
+-- SECTION 2 : PREVIOUS PERIOD
+-- ============================================================================
+
+-- [E&O Previous Month $ USD]
+-- Dynamically resolves the month immediately before the selected period,
+-- respecting fiscal year boundaries in the calendar dimension.
+[E&O Previous Month $ USD] =
+VAR _current_yr_mth =
+    MAX( Dim_Calendar[FISCL_YR_MTH_NUM] )    -- e.g. 202412
+
+VAR _current_yr =
+    MAX( Dim_Calendar[FISCL_YR_NUM] )         -- e.g. 2024
+
+VAR _current_mth =
+    MAX( Dim_Calendar[FISCL_PRD_NUM] )        -- 1–12
+
+-- Resolve the previous month's FISCL_YR_MTH_NUM from the Calendar dim
+-- so we respect the fiscal calendar correctly (no naive month-1 arithmetic).
+VAR _prev_yr_mth =
+    CALCULATE(
+        MAX( Dim_Calendar[FISCL_YR_MTH_NUM] ),
+        FILTER(
+            ALL( Dim_Calendar ),
+            Dim_Calendar[FISCL_YR_MTH_NUM] < _current_yr_mth
+        )
+    )
+
+VAR _result =
+    CALCULATE(
+        SUM( Fact_E_and_O[EO_USD] ),
+        FILTER(
+            ALL( Dim_Calendar ),
+            Dim_Calendar[FISCL_YR_MTH_NUM] = _prev_yr_mth
+        )
+    )
+
+RETURN
+    IF( ISBLANK( _result ), BLANK(), _result )
+
+
+-- [E&O Previous Month Excess Qty]
+[E&O Previous Month Excess Qty] =
+VAR _current_yr_mth =
+    MAX( Dim_Calendar[FISCL_YR_MTH_NUM] )
+
+VAR _prev_yr_mth =
+    CALCULATE(
+        MAX( Dim_Calendar[FISCL_YR_MTH_NUM] ),
+        FILTER(
+            ALL( Dim_Calendar ),
+            Dim_Calendar[FISCL_YR_MTH_NUM] < _current_yr_mth
+        )
+    )
+
+VAR _result =
+    CALCULATE(
+        SUM( Fact_E_and_O[Excess_Qty] ),
+        FILTER(
+            ALL( Dim_Calendar ),
+            Dim_Calendar[FISCL_YR_MTH_NUM] = _prev_yr_mth
+        )
+    )
+
+RETURN
+    IF( ISBLANK( _result ), BLANK(), _result )
+
+
+-- ============================================================================
+-- SECTION 3 : MOM GROWTH
+-- ============================================================================
+
+-- [E&O MoM Growth $ USD]
+-- Signed absolute change (Current − Previous).
+[E&O MoM Growth $ USD] =
+VAR _current  = [E&O Current Month $ USD]
+VAR _previous = [E&O Previous Month $ USD]
+VAR _diff     = _current - _previous
+
+RETURN
+    IF(
+        ISBLANK( _current ) || ISBLANK( _previous ),
+        BLANK(),
+        _diff
+    )
+
+
+-- [E&O MoM Growth %]
+-- Percentage change, protected against division by zero via DIVIDE().
+[E&O MoM Growth %] =
+VAR _current  = [E&O Current Month $ USD]
+VAR _previous = [E&O Previous Month $ USD]
+
+RETURN
+    IF(
+        ISBLANK( _current ) || ISBLANK( _previous ),
+        BLANK(),
+        DIVIDE( _current - _previous, ABS( _previous ), BLANK() )
+    )
+
+
+-- ============================================================================
+-- SECTION 4 : E&O PERCENTAGE
+-- ============================================================================
+
+-- [E&O Percentage]
+-- Business Rule: Excess Quantity / Total Inventory Stock
+-- Protected against zero-denominator and BLANK() total stock.
+[E&O Percentage] =
+VAR _excess_qty  = SUM( Fact_E_and_O[Excess_Qty] )
+VAR _total_stock = SUM( Fact_E_and_O[Total_Stock] )
+
+RETURN
+    DIVIDE( _excess_qty, _total_stock, BLANK() )
+
+
+-- ============================================================================
+-- SECTION 5 : TREND / RUNNING TOTAL (for executive trend lines)
+-- ============================================================================
+
+-- [E&O Running Total YTD $ USD]
+-- Accumulates E&O USD from Period 1 up to the currently selected period
+-- within the selected fiscal year.
+[E&O Running Total YTD $ USD] =
+VAR _max_yr_mth =
+    MAX( Dim_Calendar[FISCL_YR_MTH_NUM] )
+
+VAR _selected_yr =
+    MAX( Dim_Calendar[FISCL_YR_NUM] )
+
+RETURN
+    CALCULATE(
+        SUM( Fact_E_and_O[EO_USD] ),
+        FILTER(
+            ALL( Dim_Calendar ),
+            Dim_Calendar[FISCL_YR_NUM]     = _selected_yr
+         && Dim_Calendar[FISCL_YR_MTH_NUM] <= _max_yr_mth
+        )
+    )
+
+
+-- ============================================================================
+-- SECTION 6 : HIERARCHY-AWARE MEASURES (Geography & Product drill-down)
+-- ============================================================================
+
+-- These measures simply aggregate within whatever filter context the visual
+-- applies. Since the star schema relationships propagate filters from both
+-- Dim_Entity (Region → Cluster → Country) and Dim_Product (BU → Segment →
+-- Brand) automatically, no special CALCULATE() modifications are needed.
+-- The base measures in Section 0 already support all hierarchy slicers.
+
+-- [E&O $ by Region] — convenience measure (same as _Base but with a
+-- descriptive name for matrix rows/tooltip fields)
+[E&O $ by Geography] =
+CALCULATE(
+    SUM( Fact_E_and_O[EO_USD] )
+)
+
+[E&O $ by Product Hierarchy] =
+CALCULATE(
+    SUM( Fact_E_and_O[EO_USD] )
+)
+
+
+-- ============================================================================
+-- SECTION 7 : COMPARISON TABLE SUMMARY MEASURE
+-- ============================================================================
+
+-- [E&O MoM Summary] — used in the Matrix visual to return the appropriate
+-- metric based on a slicer/parameter selection (optional disconnected table
+-- pattern).  For a simpler approach, place individual measures directly on
+-- the matrix rows.
+
+-- Example: Measure Selector table = {"Current Month", "Previous Month",
+--           "MoM Growth $", "MoM Growth %", "E&O %"}
+
+[E&O Dynamic Metric] =
+VAR _selection =
+    SELECTEDVALUE( MeasureSelector[MetricName], "Current Month" )
+
+RETURN
+    SWITCH(
+        _selection,
+        "Current Month"   , [E&O Current Month $ USD],
+        "Previous Month"  , [E&O Previous Month $ USD],
+        "MoM Growth $"    , [E&O MoM Growth $ USD],
+        "MoM Growth %"    , [E&O MoM Growth %],
+        "E&O %"           , [E&O Percentage],
+        BLANK()
+    )
+
+
+-- ============================================================================
+-- SECTION 8 : FORMATTING HELPERS (apply via Format in Measure Properties)
+-- ============================================================================
+-- E&O Current Month $ USD     → Currency  : $#,##0.00;($#,##0.00)
+-- E&O Previous Month $ USD    → Currency  : $#,##0.00;($#,##0.00)
+-- E&O MoM Growth $ USD        → Currency  : $#,##0.00;($#,##0.00)
+-- E&O MoM Growth %            → Percentage: 0.0%;(0.0%)
+-- E&O Percentage              → Percentage: 0.00%
+-- E&O Running Total YTD $ USD → Currency  : $#,##0.00
+-- ============================================================================
+
+
+-- ============================================================================
+-- SECTION 9 : CALCULATED COLUMNS ON Fact_E_and_O (not measures)
+-- ============================================================================
+-- These go in the Fact table's "New Column" in Power BI.
+
+-- [Date_Key] — integer FK to Dim_Calendar[CLNDR_DT_KEY]
+-- Assumption: Period is month number (1–12), Fiscal_Year is the calendar year.
+-- Construct the last-day-of-month date key: YYYYMMDD where DD = last day.
+-- Formula (as a DAX calculated column):
+
+-- Date_Key =
+-- VAR _yr  = Fact_E_and_O[Fiscal_Year]
+-- VAR _mth = Fact_E_and_O[Period]
+-- VAR _last_day =
+--     DAY( DATE( _yr, _mth + 1, 1 ) - 1 )   -- last day of the month
+-- RETURN
+--     IF(
+--         ISBLANK( _yr ) || ISBLANK( _mth ),
+--         BLANK(),
+--         _yr * 10000 + _mth * 100 + _last_day
+--     )
+
+-- NOTE: Create this column first, then use it as the FK relationship to
+--       Dim_Calendar[CLNDR_DT_KEY].  This avoids a Many-to-Many join and
+--       preserves clean 1:M cardinality.
+-- ============================================================================
