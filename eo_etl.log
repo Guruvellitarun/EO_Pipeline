@@ -1,0 +1,34 @@
+2026-06-13 22:26:54 | INFO     | eo_pipeline | ======================================================================
+2026-06-13 22:26:54 | INFO     | eo_pipeline | E&O ETL Pipeline started at 2026-06-13T22:26:54Z
+2026-06-13 22:26:54 | INFO     | eo_pipeline | ======================================================================
+2026-06-13 22:29:23 | INFO     | eo_pipeline | ======================================================================
+2026-06-13 22:29:23 | INFO     | eo_pipeline | E&O ETL Pipeline started at 2026-06-13T22:29:23Z
+2026-06-13 22:29:23 | INFO     | eo_pipeline | ======================================================================
+2026-06-13 22:29:23 | INFO     | eo_pipeline | Loading entity codes from: dim_tables/Entity_Mapping.xlsx
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Loaded 40 valid entity codes.
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Discovered 1 source workbook(s).
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Processing workbook: EO_Report_2024_P03.xlsx
+2026-06-13 22:29:24 | DEBUG    | eo_pipeline |   – Skipped non-entity sheet: 'Cover'
+2026-06-13 22:29:24 | DEBUG    | eo_pipeline |   – Skipped non-entity sheet: 'Summary'
+2026-06-13 22:29:24 | DEBUG    | eo_pipeline |   ✓ 'US101B': 8 rows extracted.
+2026-06-13 22:29:24 | DEBUG    | eo_pipeline |   ✓ 'DE010B': 5 rows extracted.
+2026-06-13 22:29:24 | DEBUG    | eo_pipeline |   ✓ 'AE010B': 6 rows extracted.
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Workbook 'EO_Report_2024_P03.xlsx': 3 entity sheets accepted, 2 non-entity sheets skipped.
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Consolidating 1 workbook frame(s)...
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Raw consolidated rows: 19
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Post-processed rows: 19
+2026-06-13 22:29:24 | INFO     | eo_pipeline | --- Data Quality Summary ---
+2026-06-13 22:29:24 | INFO     | eo_pipeline |   Total rows        : 19
+2026-06-13 22:29:24 | INFO     | eo_pipeline |   Unique entities   : 3
+2026-06-13 22:29:24 | INFO     | eo_pipeline |   Unique SKUs       : 8
+2026-06-13 22:29:24 | INFO     | eo_pipeline |   Type distribution :
+Type
+Excess      13
+Obsolete     6
+2026-06-13 22:29:24 | INFO     | eo_pipeline |   Fiscal years      : [2024]
+2026-06-13 22:29:24 | INFO     | eo_pipeline |   Periods present   : [3]
+2026-06-13 22:29:24 | INFO     | eo_pipeline | ----------------------------
+2026-06-13 22:29:24 | INFO     | eo_pipeline | Fact table written to: output/Fact_E_and_O.csv
+2026-06-13 22:29:24 | INFO     | eo_pipeline | ======================================================================
+2026-06-13 22:29:24 | INFO     | eo_pipeline | E&O ETL Pipeline completed successfully.
+2026-06-13 22:29:24 | INFO     | eo_pipeline | ======================================================================
