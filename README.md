@@ -1,147 +1,247 @@
-# E&O Inventory Reporting Dashboard
-### Case Study 1 — Smith & Nephew Internship Programme · June 2026
+# Habit Tracker Widget — Complete Beginner's Guide
+
+This guide walks you from "never opened a code editor" to having the widget
+running on your Samsung Galaxy S24 Ultra's home screen. The actual project
+code is in `HabitTrackerWidget.zip` — this document explains how to set up
+the tools, how the code works, and how to test it.
 
 ---
 
-## What This Project Does
+## Part A — Planning
 
-This project automatically collects monthly **Excess & Obsolete (E&O) inventory data** from Excel files submitted by 40 global country offices, cleans and organises it, then displays it in an interactive web dashboard — all without needing Power BI or any paid software.
+### A1. Beginner's Setup Guide (Zero to Code)
 
-**E&O inventory** means stock that is either sitting unused (Excess) or at risk of becoming worthless (Obsolete). Tracking it in USD helps the business decide what to write off, redistribute, or discount.
+1. **Download Android Studio**
+   Go to `developer.android.com/studio` and download the installer for
+   Windows, Mac, or Linux (whichever you use). It's free.
 
----
+2. **Install it**
+   Run the installer and accept the defaults. When it first opens, it runs
+   a "Setup Wizard" — let it download the Android SDK, it does this
+   automatically. This step needs a good internet connection and can take
+   10–20 minutes.
 
-## Folder Structure
+3. **You do NOT need to install Java separately.** Android Studio bundles
+   its own Java (JDK) and Kotlin compiler. Nothing else to install.
 
-```
-eo_pipeline/
-│
-├── dashboard.py              ← runs the web dashboard in your browser
-├── etl_eo_pipeline.py        ← cleans and processes the Excel files
-├── DAX_Measures_EO_Reporting.dax  ← Power BI measures (for .pbix deployment)
-├── README.md                 ← this file
-│
-├── dim_tables/               ← reference / lookup tables
-│   ├── Entity_Mapping.xlsx   ← 40 country codes → Region / Cluster / Country
-│   ├── Calendar_Tbl.xlsx     ← fiscal calendar (months, quarters, years)
-│   └── Product_Hierarchy.xlsb ← 514K SKUs → Business Unit / Segment / Brand
-│
-├── monthly_workbooks/        ← drop your monthly E&O Excel files here
-│   └── EO_Report_2024_P03.xlsx  ← example (replace with real files)
-│
-└── output/                   ← automatically created by the ETL script
-    └── Fact_E_and_O.csv      ← the cleaned, combined data file
-```
+4. **Open the project**
+   Unzip `HabitTrackerWidget.zip` somewhere on your computer (e.g.
+   Desktop). In Android Studio, choose **File → Open**, and select the
+   unzipped `HabitTrackerWidget` folder (the one containing
+   `settings.gradle.kts`).
 
----
+5. **Let it "sync"**
+   The first time you open it, Android Studio downloads all the libraries
+   the project needs (Compose, Room, Glance, etc.) — this is called a
+   "Gradle sync" and happens automatically in the background. You'll see a
+   progress bar at the bottom. This can take several minutes the first
+   time. If it asks to update Gradle/AGP/Kotlin versions it suggests, it's
+   fine to accept — those are just newer patch releases.
 
-## How to Run — Step by Step
+6. **Create a virtual phone (emulator)**
+   Click **Device Manager** (right-hand sidebar) → **Create Device** →
+   pick **Pixel 8 Pro** or similar (any modern phone works for testing) →
+   pick a system image with **API 34 or 35 (Android 14/15)** → Finish. You
+   don't need to emulate an S24 Ultra specifically — any recent Android
+   emulator behaves the same way for this project. You can also just plug
+   in your actual S24 Ultra with USB debugging enabled and run on the real
+   device — this is usually faster.
 
-### Step 1 — Install Python libraries (do this once)
-```bash
-pip install pandas openpyxl pyxlsb dash dash-bootstrap-components plotly
-```
+7. **Run it**
+   Click the green ▶️ **Run** button at the top. Pick your emulator (or
+   your real phone if connected). The app installs and opens.
 
-### Step 2 — Add your monthly Excel files
-Put your E&O workbooks inside the `monthly_workbooks/` folder.  
-Each workbook must have **sheet names that match entity codes** (e.g. `AE010B`, `US101B`).  
-Sheets named `Summary`, `Cover`, or `Instructions` are automatically ignored.
+That's the entire setup — everything else (adding the widget to the home
+screen) happens on the phone/emulator itself, covered in Part B's testing
+section below.
 
-### Step 3 — Run the ETL pipeline
-```bash
-python etl_eo_pipeline.py \
-  --raw-dir monthly_workbooks \
-  --entity-map dim_tables/Entity_Mapping.xlsx \
-  --output output/Fact_E_and_O.csv \
-  --default-year 2024
-```
-This creates `output/Fact_E_and_O.csv` — a single clean file combining all countries and periods.
+### A2. Tech Stack — and why
 
-### Step 4 — Launch the dashboard
-```bash
-python dashboard.py
-```
-Your browser opens automatically at **http://localhost:8050**
-
-Press `Ctrl + C` in the terminal to stop the server.
-
----
-
-## Dashboard Screenshots
-
-### Overview — KPI Cards and Trend Line
-![Dashboard Overview](output/1.png)
-
-### Geography Drill-Down — Country and Region Breakdown
-![Geography View](output/2.png)
-
-### Product Hierarchy — Business Unit, Segment, Brand and SKU Table
-![Product View](output/3.png)
-
----
-
-## Why `dashboard.py` Instead of Power BI?
-
-Power BI Desktop only runs on **Windows**. Since this project was built on a Mac, we used **Plotly Dash** — a Python library that creates the same interactive charts and slicers and runs in any browser. The result is identical in terms of analytical capability:
-
-| Feature | Power BI | This Dashboard |
+| Piece | What it does | Why it's a good beginner choice |
 |---|---|---|
-| KPI Cards | ✅ | ✅ |
-| Trend Lines | ✅ | ✅ |
-| Drill-down filters | ✅ | ✅ |
-| Geography & Product hierarchy | ✅ | ✅ |
-| Runs on Mac | ❌ | ✅ |
-| Requires installation | ✅ Paid licence | ✅ Free |
+| **Kotlin** | The programming language | Official Android language; more beginner-friendly than Java |
+| **Jetpack Compose** | Builds the "Edit habits" screen inside the app | Modern, declarative UI — you describe *what* the screen looks like, not step-by-step drawing instructions |
+| **Glance** | Builds the actual home-screen widget | The official, current toolkit for widgets that use Compose-style code (the old alternative, RemoteViews/XML, is much clunkier) |
+| **Room** | Local on-device database | A safe, well-documented wrapper around SQLite; no server or login needed, matches your "local only" requirement exactly |
+| **ViewModel** | Holds the app screen's state | Standard Android pattern; survives screen rotation and keeps UI code simple |
 
-For production deployment on Windows, the included `DAX_Measures_EO_Reporting.dax` file contains all the same KPI formulas ready to paste into a `.pbix` file.
+Nothing here talks to the internet or needs an account — all storage is a
+single `.db` file inside your phone's private app storage.
 
----
+### A3. Data Model
 
-## Why Does "E&O Previous Period" Show $0?
-
-**Short answer:** You only have one month of data loaded right now.
-
-**Full explanation:**  
-The "Previous Period" metric works by looking for the month *before* the currently selected period. For example, if you select Period 3 (March), it looks for Period 2 (February) data in `Fact_E_and_O.csv`.
-
-Right now, the `monthly_workbooks/` folder only contains a sample file for **Period 3**. Since Period 2 does not exist in the data, the previous period value is $0.
-
-**How to fix it:**
-
-1. Get the actual monthly E&O workbooks from your reporting team (Period 1 through Period 12 ideally)
-2. Drop all of them into `monthly_workbooks/`
-3. Re-run the ETL command from Step 3 above
-4. Re-run `python dashboard.py`
-5. The Previous Period, MoM Growth, and MoM % cards will all populate with real values
-
-The code logic is already correct — it just needs more than one period of data to calculate a comparison.
-
----
-
-## What Each File Does
-
-| File | What it does | Do I touch it? |
-|---|---|---|
-| `etl_eo_pipeline.py` | Reads Excel files, validates entity codes, cleans data, writes CSV | Only to change file paths |
-| `dashboard.py` | Runs the web dashboard with all charts and filters | No |
-| `DAX_Measures_EO_Reporting.dax` | Power BI KPI formulas (for .pbix use) | No |
-| `dim_tables/*.xlsx/.xlsb` | Reference lookup tables — do not modify | No |
-| `monthly_workbooks/*.xlsx` | Your monthly E&O Excel files — add new ones here | ✅ Yes — add files monthly |
-| `output/Fact_E_and_O.csv` | Auto-generated clean fact table | No — re-generated each run |
-
----
-
-## Monthly Update Workflow
-
-Every month when a new E&O file arrives:
-
-```
-1. Save the new Excel file to  monthly_workbooks/
-2. Run:  python etl_eo_pipeline.py  [same command as Step 3]
-3. Run:  python dashboard.py
-4. Dashboard updates automatically with the new month's data
+```mermaid
+erDiagram
+    HABITS ||--o{ COMPLETIONS : "has many"
+    HABITS {
+        long id PK
+        string name
+        int sortOrder
+        boolean isActive
+    }
+    COMPLETIONS {
+        long habitId FK
+        long epochDay
+        boolean completed
+    }
 ```
 
+- **`habits`** — one row per habit ("Gym", "DSA", …). `sortOrder` controls
+  button position. `isActive = false` means "removed" but its history is
+  kept (so past streak days stay accurate).
+- **`completions`** — one row per (habit, day) pair, keyed by
+  `(habitId, epochDay)`. `epochDay` is just "days since Jan 1, 1970" — a
+  plain number that makes date math trivial and avoids timezone bugs.
+
+### A4. Logic Explanation (plain English)
+
+- **Detecting midnight / date changes:** Android itself broadcasts a
+  system signal called `ACTION_DATE_CHANGED` at local midnight (and also
+  if you manually change the date or timezone). `DateChangedReceiver.kt`
+  listens for that signal and tells every widget on your home screen to
+  redraw. Because completion rows are looked up by *today's* date at
+  render time, there's nothing to "create" at midnight — the new day's
+  cell and button states simply appear empty because no rows exist yet
+  for that new date.
+
+- **Locking past days:** There is no button or screen anywhere in the app
+  that lets you edit a *past* day's completions — every write path
+  (`ToggleHabitAction`, the widget's button taps) always writes to
+  `LocalDate.now()`. Past days are "locked" simply because no code path
+  exists to change them, not because of a special lock flag.
+
+- **Local storage:** Room writes to a SQLite file
+  (`habit_tracker.db`) inside your app's private storage folder. Android
+  automatically keeps this file across restarts and even keeps it if you
+  remove and re-add the widget (removing a widget only removes it from
+  the home screen, not the app or its data — data is only lost if you
+  uninstall the app or clear its storage).
+
+- **Instant updates after a tap:** Tapping a habit button runs
+  `ToggleHabitAction`, which (1) flips that habit's row in the database,
+  then (2) immediately calls `HabitWidget().update(...)` for that widget,
+  which re-runs the widget's whole content function and redraws it with
+  the fresh data — so the button color and the two charts above it change
+  right away, no manual refresh needed.
+
+### A5. Widget Limitations (and how this design respects them)
+
+- **No custom Canvas drawing inside the widget UI.** Worked around by
+  pre-rendering the streak grid and the progress chart as plain Bitmaps
+  (`ChartRenderer.kt`, using `android.graphics.Canvas`) and displaying
+  them as an `Image` — the widget itself just shows a picture.
+- **Limited view nesting / component set.** The layout only uses
+  Glance's supported building blocks (`Box`, `Column`, `Row`, `Text`,
+  `Image`, `Spacer`) — no deep nesting, no unsupported components.
+- **No arbitrary background refresh rate.** Widgets can't silently poll
+  every few seconds; this design doesn't need to — it only refreshes on
+  a user tap or the midnight broadcast, both of which are real activity,
+  not blind polling.
+- **Complex forms don't belong in a widget.** Adding/renaming/reordering
+  habits happens in the full app (opened via the gear icon), not
+  crammed into the widget itself.
+
 ---
 
-*Prepared by Guruvelli Tarun · VIT Chennai · Roll No. 22MIS1109 · Data Science Internship 2026*
+## Part B — The Code
+
+### B1. Project structure
+
+```
+HabitTrackerWidget/
+├── settings.gradle.kts        Lists which modules exist (just ":app")
+├── build.gradle.kts           Top-level plugin versions
+└── app/
+    ├── build.gradle.kts       App's dependencies (Compose, Room, Glance…)
+    └── src/main/
+        ├── AndroidManifest.xml
+        ├── java/com/habittracker/app/
+        │   ├── MainActivity.kt         Opens when you tap the gear icon
+        │   ├── HabitViewModel.kt       Feeds the Edit screen, syncs the widget
+        │   ├── data/                   Room database (habits + completions)
+        │   ├── ui/                     The "Edit habits" Compose screen
+        │   └── widget/                 Everything the home-screen widget needs
+        └── res/                        Icons, strings, widget size config
+```
+
+You will only ever need to touch files under `java/com/habittracker/app/`
+— everything under `res/` and the `.gradle.kts` files can stay as-is.
+
+### B2. The code itself
+
+All files are in `HabitTrackerWidget.zip`, fully commented in place —
+opening each file in Android Studio and reading the comments is the best
+way to learn how it fits together, roughly in this order:
+
+1. `data/HabitEntity.kt`, `data/CompletionEntity.kt` — the two database
+   tables
+2. `data/HabitDao.kt`, `data/CompletionDao.kt` — the queries Room runs
+3. `data/HabitDatabase.kt` — wires it all together, seeds default habits
+4. `data/HabitRepository.kt` — the one place that defines "what counts as
+   a completed day," used by both the app and the widget
+5. `widget/ChartRenderer.kt` — draws the two charts as bitmaps
+6. `widget/HabitWidget.kt` — the actual widget layout (all 3 sections)
+7. `widget/ToggleHabitAction.kt` — what happens on a button tap
+8. `widget/DateChangedReceiver.kt` — the midnight rollover
+9. `HabitViewModel.kt`, `ui/EditHabitsScreen.kt`, `MainActivity.kt` — the
+   in-app "Edit habits" screen
+
+### B3. Styling
+
+Colors live in `ui/theme/Color.kt` (app) and directly inside
+`widget/HabitWidget.kt` (widget) — both use the same palette: `#0D0D0D`
+background, `#1C1C1E` surfaces, `#39FF88` accent green for completed
+items, off-white text. Change these six hex values if you want a
+different accent color later.
+
+### B4. Testing & Deployment Guide
+
+1. **Run the app once** (green ▶️ button in Android Studio) on your
+   emulator or your real S24 Ultra. This installs the app and creates the
+   database with your five default habits.
+2. **Add the widget to your home screen:**
+   - Long-press an empty spot on your home screen → **Widgets**
+   - Scroll to find **Habit Tracker** → drag it onto your home screen
+   - Resize it if you like (drag the handles) — the layout adapts
+3. **Test marking a habit done:** tap "Gym" on the widget. It should turn
+   green immediately, and the middle progress bar for today should grow.
+4. **Test the edit screen:** tap the small ⚙ gear icon top-right of the
+   widget. It opens the app; add a new habit, e.g. "Reading" — go back to
+   the home screen and the widget should now show it as a 6th button
+   (spilling into a 3rd row) without you doing anything else.
+5. **Test reordering/removing:** in the app, use the ↑ ↓ arrows to
+   reorder, or the trash icon to remove a habit — confirm the widget
+   updates immediately after each change.
+6. **Test the midnight rollover** without waiting until midnight: on the
+   emulator, open **Settings → General → Date & time**, turn off
+   "automatic date & time," and manually set the date to tomorrow. The
+   widget should refresh within a second or two with all buttons reset to
+   "not done" and a new (gray) cell added to the streak grid — because
+   this simulates the same `ACTION_DATE_CHANGED` broadcast that real
+   midnight triggers. Set it back to automatic afterward.
+7. **Test restart persistence:** close the app fully (swipe it away from
+   recents), even restart the emulator/phone — your habits and history
+   should still be there, since everything lives in the local database
+   file, not in memory.
+
+### Troubleshooting
+
+- **"Unresolved reference: ColorProvider"** — one Glance version moved
+  this import from `androidx.glance.unit.ColorProvider` to
+  `androidx.glance.color.ColorProvider`. If Android Studio's autocomplete
+  can't find it, try the other package — this is a purely cosmetic
+  library-version difference, the rest of the code is unaffected.
+- **Gradle sync fails on first open** — almost always just a slow/blocked
+  internet connection the first time it downloads dependencies; retry the
+  sync (elephant icon in the toolbar) once your connection is stable.
+- **Widget doesn't appear in the widget picker** — make sure you ran the
+  app at least once first (Android only lists widgets from apps that are
+  actually installed).
+
+---
+
+Once this is running the way you like it, the natural next step (not
+included here, to keep this version manageable) would be things like a
+drag-to-reorder list instead of up/down arrows, or per-habit colors — both
+are straightforward additions on top of this same structure whenever
+you're ready for them.
